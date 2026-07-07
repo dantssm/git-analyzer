@@ -24,20 +24,32 @@ def analyze(repo_path: str):
             )
     
     file_count = 0
-    for file_path in path.rglob("*"):
-        if ".git" in file_path.parts:
-            continue
-            
-        relative_path = file_path.relative_to(path)
+    for root, dirs, files in path.walk(top_down=True):
+        dirs_to_keep = []
+        for d in dirs:
+            if d == ".git":
+                continue
+
+            rel_dir = (root / d).relative_to(path).as_posix()
+            if ignore_spec and (
+                ignore_spec.match_file(rel_dir) or ignore_spec.match_file(f"{rel_dir}/")
+            ):
+                continue
+    
+            dirs_to_keep.append(d)
+        dirs[:] = dirs_to_keep
         
-        if ignore_spec and ignore_spec.match_file(str(relative_path)):
-            continue
+        for filename in files:
+            rel_file = (root / filename).relative_to(path)
             
-        if file_path.is_file():
-            console.print(f"{file_path}")
+            if ignore_spec and ignore_spec.match_file(rel_file.as_posix()):
+                continue
+                
+            display_path = (root / filename).relative_to(path)
+            console.print(f"    {display_path}")
             file_count += 1
             
-    console.print(f"\n[bold green]Total files found: {file_count}[/bold green]")
+    console.print(f"[bold green]Total files found: {file_count}[/bold green]")
 
 if __name__ == "__main__":
     app()
