@@ -12,4 +12,4 @@ jobs:
       - name: Set up Python
         run: uv python install 3.12
       - name: Run Ruff linter
-        run: uvx ruff check .
+        run: uvx ruff@0.6.0 check .
