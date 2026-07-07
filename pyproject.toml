@@ -1,0 +1,9 @@
+[project]
+name = "git-analyzer"
+version = "0.1.0"
+description = "A tool to analyze git repositories and provide insights."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "typer>=0.26.8",
+]
