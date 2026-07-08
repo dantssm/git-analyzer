@@ -5,7 +5,8 @@ description = "A tool to analyze git repositories and provide insights."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pathspec>=1.1.1",
+    "python-dotenv>=1.2.2",
+    "requests>=2.34.2",
     "rich>=15.0.0",
     "typer>=0.26.8",
 ]
