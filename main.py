@@ -1,55 +1,62 @@
+import os
 import typer
+import requests
 from pathlib import Path
-import pathspec
+from dotenv import load_dotenv
 from rich.console import Console
+
+load_dotenv()
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 
 app = typer.Typer()
 console = Console()
 
+def get_headers():
+    if not GITHUB_TOKEN:
+        console.print("[bold red]GITHUB_TOKEN is not set in the environment variables.[/bold red]", style="bold red")
+        raise typer.Exit(code=1)
+
+    return {
+        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "Accept": "application/vnd.github.v3+json"
+    }
+
 @app.command()
-def analyze(repo_path: str):
-    path = Path(repo_path)
-    
-    if not path.exists() or not path.is_dir():
-        console.print(f"[bold red]The path '{repo_path}' does not exist or is not a directory.[/bold red]", style="bold red")
+def analyze(url: str):
+    clean_url = url.strip().rstrip("/").replace(".git", "")
+
+    parts = clean_url.split("/")
+    if len(parts) < 2 or "github.com" not in clean_url:
+        console.print("[bold red]Please provide a valid GitHub URL![/bold red]")
+        raise typer.Exit(code=1)
+        
+    owner = parts[-2]
+    repo = parts[-1]
+
+    repo_url = f"https://api.github.com/repos/{owner}/{repo}"
+    repo_response = requests.get(repo_url, headers=get_headers())
+
+    if repo_response.status_code != 200:
+        console.print(f"[bold red]Failed to fetch repository data: {repo_response.status_code}[/bold red]", style="bold red")
         raise typer.Exit(code=1)
     
-    gitignore_path = path / ".gitignore"
-    ignore_spec = None
-    
-    if gitignore_path.exists():
-        with open(gitignore_path, "r", encoding="utf-8") as f:
-            ignore_spec = pathspec.PathSpec.from_lines(
-                pathspec.patterns.GitWildMatchPattern, f
-            )
-    
-    file_count = 0
-    for root, dirs, files in path.walk(top_down=True):
-        dirs_to_keep = []
-        for d in dirs:
-            if d == ".git":
-                continue
+    default_branch = repo_response.json().get("default_branch")
+    tree_url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{default_branch}?recursive=1"
+    tree_response = requests.get(tree_url, headers=get_headers())
 
-            rel_dir = (root / d).relative_to(path).as_posix()
-            if ignore_spec and (
-                ignore_spec.match_file(rel_dir) or ignore_spec.match_file(f"{rel_dir}/")
-            ):
-                continue
-    
-            dirs_to_keep.append(d)
-        dirs[:] = dirs_to_keep
-        
-        for filename in files:
-            rel_file = (root / filename).relative_to(path)
-            
-            if ignore_spec and ignore_spec.match_file(rel_file.as_posix()):
-                continue
-                
-            display_path = (root / filename).relative_to(path)
-            console.print(f"    {display_path}")
+    if tree_response.status_code != 200:
+        console.print(f"[bold red]Failed to fetch repository tree: {tree_response.status_code}[/bold red]", style="bold red")
+        raise typer.Exit(code=1)
+
+    tree_data = tree_response.json()
+    file_count = 0
+    for item in tree_data.get("tree", []):
+        if item["type"] == "blob":
+            file_path = Path(item["path"])
+            console.print(file_path)
             file_count += 1
-            
-    console.print(f"[bold green]Total files found: {file_count}[/bold green]")
+
+    console.print(f"[bold green]Total files found in repository '{owner}/{repo}': {file_count}[/bold green]", style="bold green")
 
 if __name__ == "__main__":
     app()
