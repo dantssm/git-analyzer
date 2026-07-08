@@ -1,7 +1,6 @@
 import os
 import typer
 import requests
-from pathlib import Path
 from dotenv import load_dotenv
 from rich.console import Console
 
@@ -123,7 +122,7 @@ def analyze():
                 content = fetch_file_content(url, file_path)
                 console.print(f"[dim] --- {file_path} --- [/dim]")
                 console.print(content)
-                console.print(f"[dim]---[/dim]\n")
+                console.print("[dim]---[/dim]\n")
             else:
                 console.print("[bold red]Invalid command[/bold red]")
         except KeyboardInterrupt:
